@@ -16,6 +16,7 @@ float currentTemperature = NAN;
 float currentHumidity = NAN;
 
 const uint16_t HISTORY_SIZE = 1440; // 24h at 1 sample/minute
+const uint16_t HISTORY_CHUNKS = 16; // JSON blocks per history array
 const int16_t HISTORY_NO_DATA = INT16_MIN;
 int16_t temperatureHistory[HISTORY_SIZE];
 int16_t humidityHistory[HISTORY_SIZE];
@@ -38,16 +39,47 @@ void handleApi()
 }
 
 // Streams one scaled int16 history buffer as a JSON array, oldest entry first.
+// Samples are batched into HISTORY_CHUNKS blocks so sendContent runs a handful of
+// times per array instead of once per sample.
 void sendHistoryArray(int16_t *history)
 {
+  const uint16_t chunkSamples = HISTORY_SIZE / HISTORY_CHUNKS;
+  String chunk;
+  chunk.reserve(chunkSamples * 8);
+
   server.sendContent("[");
   for (uint16_t i = 0; i < HISTORY_SIZE; i++)
   {
     uint16_t idx = (historyIndex + 1 + i) % HISTORY_SIZE;
     if (i > 0)
-      server.sendContent(",");
-    server.sendContent(history[idx] == HISTORY_NO_DATA ? "null" : String(history[idx] / 10.0, 1));
+      chunk += ',';
+
+    int16_t value = history[idx];
+    if (value == HISTORY_NO_DATA)
+    {
+      chunk += F("null");
+    }
+    else
+    {
+      if (value < 0)
+      {
+        chunk += '-';
+        value = -value;
+      }
+      chunk += value / 10;
+      chunk += '.';
+      chunk += value % 10;
+    }
+
+    if ((i + 1) % chunkSamples == 0)
+    {
+      server.sendContent(chunk);
+      chunk.remove(0);
+    }
   }
+
+  if (chunk.length() > 0)
+    server.sendContent(chunk);
   server.sendContent("]");
 }
 
