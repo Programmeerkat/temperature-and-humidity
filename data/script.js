@@ -15,66 +15,95 @@ function updateReadout() {
     .catch((err) => console.error("Failed to fetch /api", err));
 }
 
-// Draws a simple auto-scaled line chart; null entries mean "no data yet" and are skipped.
-function drawChart(canvas, values, unit) {
-  const ctx = canvas.getContext("2d");
-  const width = canvas.width;
-  const height = canvas.height;
-  const paddingLeft = 40;
-  const paddingRight = 10;
-  const paddingTop = 15;
-  const paddingBottom = 10;
+function timeLabels(values) {
+  const now = Date.now();
+  return values.map((_value, index) => {
+    const stamp = new Date(now - (values.length - 1 - index) * 60000);
+    return String(stamp.getHours()).padStart(2, "0") + ":" + String(stamp.getMinutes()).padStart(2, "0");
+  });
+}
 
-  ctx.clearRect(0, 0, width, height);
+// Chart instances by canvas id; a canvas can only ever host one chart.
+const charts = {};
 
-  const points = values.filter((v) => v !== null);
-  if (points.length < 2) {
-    ctx.fillStyle = "#888";
-    ctx.font = "14px Arial";
-    ctx.fillText("Not enough data yet", paddingLeft, height / 2);
+function drawChart(canvas, values, unit, minSpan) {
+  const existing = charts[canvas.id];
+  if (existing) {
+    existing.data.labels = timeLabels(values);
+    existing.data.datasets[0].data = values;
+    existing.update();
     return;
   }
 
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const range = max - min || 1;
-  const usableWidth = width - paddingLeft - paddingRight;
-  const usableHeight = height - paddingTop - paddingBottom;
-
-  ctx.strokeStyle = "#ccc";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(paddingLeft, paddingTop, usableWidth, usableHeight);
-
-  ctx.beginPath();
-  ctx.strokeStyle = "#2b7de9";
-  ctx.lineWidth = 2;
-  let started = false;
-
-  values.forEach((v, i) => {
-    if (v === null) return;
-    const x = paddingLeft + (i / (values.length - 1)) * usableWidth;
-    const y = paddingTop + usableHeight - ((v - min) / range) * usableHeight;
-    if (!started) {
-      ctx.moveTo(x, y);
-      started = true;
-    } else {
-      ctx.lineTo(x, y);
+  charts[canvas.id] = new Chart(
+    canvas,
+    {
+      type: 'line',
+      data: {
+        labels: timeLabels(values),
+        datasets: [{
+          data: values,
+          borderColor: 'red',
+          pointRadius: 0
+        }]
+      },
+      options: {
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            callbacks: {
+              label: (item) => item.formattedValue + unit
+            }
+          }
+        },
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        scales: {
+          x: {
+            afterBuildTicks: (axis) => {
+              axis.ticks = axis.ticks.filter((tick) => {
+                const label = axis.chart.data.labels[tick.value];
+                return label && label.endsWith(":00") && Number(label.slice(0, 2)) % 2 === 0;
+              });
+            },
+            ticks: {
+              autoSkip: false,
+              maxRotation: 0
+            }
+          },
+          y: {
+            afterDataLimits: (axis) => {
+              const padding = (minSpan - (axis.max - axis.min)) / 2;
+              if (padding > 0) {
+                axis.min -= padding;
+                axis.max += padding;
+              }
+              axis.min = Math.floor(axis.min);
+              axis.max = Math.ceil(axis.max);
+            },
+            afterBuildTicks: (axis) => {
+              axis.ticks = axis.ticks.filter((tick) => Number.isInteger(tick.value));
+            },
+            ticks: {
+              callback: (value) => value + unit
+            }
+          }
+        }
+      }
     }
-  });
-  ctx.stroke();
-
-  ctx.fillStyle = "#333";
-  ctx.font = "12px Arial";
-  ctx.fillText(max.toFixed(1) + unit, 2, paddingTop + 10);
-  ctx.fillText(min.toFixed(1) + unit, 2, height - paddingBottom);
+  );
 }
 
 function updateHistory() {
   fetch("/api/history")
     .then((res) => res.json())
     .then((data) => {
-      drawChart(document.getElementById("tempChart"), data.temperature, "\u00b0C");
-      drawChart(document.getElementById("humidityChart"), data.humidity, "%");
+      drawChart(document.getElementById("tempChart"), data.temperature, "\u00b0C", 5);
+      drawChart(document.getElementById("humidityChart"), data.humidity, "%", 5);
     })
     .catch((err) => console.error("Failed to fetch /api/history", err));
 }
