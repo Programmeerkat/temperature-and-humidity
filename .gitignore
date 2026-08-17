@@ -1,0 +1,8 @@
+# Local WiFi credentials - never commit these
+secrets.h
+
+# Arduino build output
+build/
+*.bin
+*.elf
+*.hex

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Temperature &amp; Humidity</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <h1>Temperature &amp; Humidity</h1>
+
+  <div class="readouts">
+    <div class="readout">
+      <span class="label">Temperature</span>
+      <span id="temp-value" class="value">--&deg;C</span>
+    </div>
+    <div class="readout">
+      <span class="label">Humidity</span>
+      <span id="humidity-value" class="value">--%</span>
+    </div>
+  </div>
+
+  <div class="chart-container">
+    <h2>Temperature (last 24h)</h2>
+    <canvas id="tempChart" width="600" height="200"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <h2>Humidity (last 24h)</h2>
+    <canvas id="humidityChart" width="600" height="200"></canvas>
+  </div>
+
+  <script src="/script.js"></script>
+</body>
+</html>
