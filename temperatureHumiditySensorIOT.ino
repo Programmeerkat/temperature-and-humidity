@@ -143,7 +143,7 @@ void setup()
   server.begin();
   Serial.println("Webserver started");
 
-  ArduinoOTA.setHostname("temperatuursensor");
+  ArduinoOTA.setHostname("temperature");
   ArduinoOTA.onStart([]()
                      {
     String type = (ArduinoOTA.getCommand() == U_FLASH) ? "sketch" : "filesystem";
